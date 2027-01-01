@@ -4,7 +4,7 @@
   "cas_login_url": "https://authserver.ayit.edu.cn/authserver/login?service=https%3A%2F%2Fjsjb.ayit.edu.cn%2Fapi%2Fsso%2Fcallback",
   "api_base": "https://jsjb.ayit.edu.cn/api",
   "solver_url": "http://127.0.0.1:8799/solve",
-  "solver_py": "E:\\jsjb_patrotect\\venv\\Scripts\\python.exe",
+  "solver_py": "E:\\jsjb_patrol\\venv\\Scripts\\python.exe",
   "solver_script": "E:\\jsjb_patrol\\solve_server.py",
   "headless": true,
   "max_slider_attempts": 8,
