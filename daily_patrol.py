@@ -30,9 +30,11 @@ def ensure_solver():
     except Exception:
         pass
     log("启动本地识别服务 ...")
+    solver_py = CFG.get("solver_py") or sys.executable
+    solver_script = CFG.get("solver_script") or os.path.join(BASE, "solve_server.py")
     no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     subprocess.Popen(
-        [CFG["solver_py"], CFG["solver_script"]],
+        [solver_py, solver_script],
         creationflags=no_window | getattr(subprocess, "DETACHED_PROCESS", 0),
         close_fds=True,
     )
@@ -178,7 +180,7 @@ def main():
 
     for t in pending:
         tid = t["id"]
-        api_request(token, role, "POST", "/grid/patrol/%d/zero-report" % tid, {})
+        api_request(token, role, "POST ", "/grid/patrol/%d/zero-report" % tid, {})
         log("已提交零报告: 任务 %s / %s（%s）" % (tid, t.get("nodeName"), t.get("nodePath", "")))
 
     final = api_request(token, role, "GET", "/grid/patrol/overview?date=" + today)
