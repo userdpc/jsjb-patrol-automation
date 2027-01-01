@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""天爱滑块缺口本地求解服务（E 盘 venv 运行，ONNX 深度学习识别）
+"""天爱滑块缺口本地求解服务（ONNX 深度学习识别，OpenCV DNN 推理）
 
 思路：把拼图按原位贴到背景左侧合成一张截图，single_cls 模型同时检出
 滑块框与缺口框，再按形状（宽/高/中线高）匹配出真正的缺口框；
@@ -93,6 +93,7 @@ class H(BaseHTTPRequestHandler):
             out = json.dumps({'error': str(e)}).encode()
             self.send_response(500)
             self._cors()
+            self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(out)))
             self.end_headers()
             self.wfile.write(out)
