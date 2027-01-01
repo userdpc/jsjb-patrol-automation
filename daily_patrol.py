@@ -10,6 +10,8 @@ from playwright.sync_api import sync_playwright
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8"))
+if not os.path.isabs(CFG["log_file"]):
+    CFG["log_file"] = os.path.join(BASE, CFG["log_file"])
 
 
 def log(msg):
