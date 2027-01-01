@@ -1,0 +1,5 @@
+playwright>=1.66
+requests>=2.34
+captcha-recognizer>=0.8.0
+opencv-python>=5.1
+numpy>=2.6
