@@ -180,7 +180,7 @@ def main():
 
     for t in pending:
         tid = t["id"]
-        api_request(token, role, "POST ", "/grid/patrol/%d/zero-report" % tid, {})
+        api_request(token, role, "POST", "/grid/patrol/%d/zero-report" % tid, {})
         log("已提交零报告: 任务 %s / %s（%s）" % (tid, t.get("nodeName"), t.get("nodePath", "")))
 
     final = api_request(token, role, "GET", "/grid/patrol/overview?date=" + today)
