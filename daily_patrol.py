@@ -36,9 +36,12 @@ def _solver_online():
 
 
 def ensure_solver():
-    """确保本地 ONNX 识别服务在 8799 端口运行。"""
+    """确保本地 ONNX 识别服务在 8799 端口运行。
+
+    返回本次新拉起的进程句柄；若服务原本已在线则返回 None。
+    """
     if _solver_online():
-        return
+        return None
     log("启动本地识别服务 ...")
     solver_py = CFG.get("solver_py") or sys.executable
     solver_script = CFG.get("solver_script") or os.path.join(BASE, "solve_server.py")
@@ -67,8 +70,23 @@ def ensure_solver():
             raise RuntimeError("识别服务进程已退出，日志：%s" % tail)
         if _solver_online():
             sl.close()
-            return
+            return proc
     raise RuntimeError("识别服务 60 秒内未启动")
+
+
+def stop_solver(proc):
+    """结束本次任务拉起的识别服务进程树；原本就存在的服务不动。"""
+    if proc is None:
+        return
+    try:
+        if proc.poll() is None:
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                capture_output=True,
+            )
+            log("识别服务已关闭")
+    except Exception as e:
+        log("关闭识别服务失败: %s" % e)
 
 
 def call_solver(bg_b64, pv_b64):
@@ -182,33 +200,36 @@ def api_request(token, role, method, path, body=None):
 def main():
     import urllib3
     urllib3.disable_warnings()
-    ensure_solver()
-    today = datetime.date.today().strftime("%Y-%m-%d")
+    solver_proc = ensure_solver()
+    try:
+        today = datetime.date.today().strftime("%Y-%m-%d")
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=CFG["headless"])
-        page = browser.new_page()
-        token, role = login(page)
-        browser.close()
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=CFG["headless"])
+            page = browser.new_page()
+            token, role = login(page)
+            browser.close()
 
-    overview = api_request(token, role, "GET", "/grid/patrol/overview?date=" + today)
-    tasks = overview.get("myTasks", [])
-    pending = [t for t in tasks if t.get("taskStatus") == "pending"]
-    log("今日应报 %d，已报 %d，待报 %d" % (
-        overview["mySummary"]["total"], overview["mySummary"]["submitted"], len(pending)))
+        overview = api_request(token, role, "GET", "/grid/patrol/overview?date=" + today)
+        tasks = overview.get("myTasks", [])
+        pending = [t for t in tasks if t.get("taskStatus") == "pending"]
+        log("今日应报 %d，已报 %d，待报 %d" % (
+            overview["mySummary"]["total"], overview["mySummary"]["submitted"], len(pending)))
 
-    if not pending:
-        log("今日巡查已完成，无需重复提交。")
-        return
+        if not pending:
+            log("今日巡查已完成，无需重复提交。")
+            return
 
-    for t in pending:
-        tid = t["id"]
-        api_request(token, role, "POST", "/grid/patrol/%d/zero-report" % tid, {})
-        log("已提交零报告: 任务 %s / %s（%s）" % (tid, t.get("nodeName"), t.get("nodePath", "")))
+        for t in pending:
+            tid = t["id"]
+            api_request(token, role, "POST", "/grid/patrol/%d/zero-report" % tid, {})
+            log("已提交零报告: 任务 %s / %s（%s）" % (tid, t.get("nodeName"), t.get("nodePath", "")))
 
-    final = api_request(token, role, "GET", "/grid/patrol/overview?date=" + today)
-    s = final["mySummary"]
-    log("完成率 %s%%，零报告 %d，异常 %d" % (s["completionRate"], s["normal"], s["abnormal"]))
+        final = api_request(token, role, "GET", "/grid/patrol/overview?date=" + today)
+        s = final["mySummary"]
+        log("完成率 %s%%，零报告 %d，异常 %d" % (s["completionRate"], s["normal"], s["abnormal"]))
+    finally:
+        stop_solver(solver_proc)
 
 
 if __name__ == "__main__":
