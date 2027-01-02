@@ -21,33 +21,54 @@ def log(msg):
         f.write(line + "\n")
 
 
+SOLVER_HEALTH = CFG["solver_url"].rsplit("/", 1)[0] + "/health"
+
+
+def _solver_online():
+    try:
+        urllib.request.urlopen(SOLVER_HEALTH, timeout=2)
+        return True
+    except urllib.error.HTTPError:
+        # 有 HTTP 响应即说明服务进程已起来
+        return True
+    except Exception:
+        return False
+
+
 def ensure_solver():
     """确保本地 ONNX 识别服务在 8799 端口运行。"""
-    try:
-        urllib.request.urlopen(CFG["solver_url"].replace("/solve", "/"), timeout=3)
+    if _solver_online():
         return
-    except urllib.error.HTTPError:
-        # 有响应即说明服务在线（根路径不支持 GET 属正常）
-        return
-    except Exception:
-        pass
     log("启动本地识别服务 ...")
     solver_py = CFG.get("solver_py") or sys.executable
     solver_script = CFG.get("solver_script") or os.path.join(BASE, "solve_server.py")
+    solver_log = os.path.join(BASE, "solver.log")
+    sl = open(solver_log, "ab")
     no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    subprocess.Popen(
+    proc = subprocess.Popen(
         [solver_py, solver_script],
+        cwd=BASE,
+        env=os.environ.copy(),
         creationflags=no_window | getattr(subprocess, "DETACHED_PROCESS", 0),
         close_fds=True,
+        stdout=sl,
+        stderr=subprocess.STDOUT,
     )
-    for _ in range(20):
+    for _ in range(60):
         time.sleep(1)
-        try:
-            urllib.request.urlopen(CFG["solver_url"].replace("/solve", "/"), timeout=2)
+        if proc.poll() is not None:
+            sl.close()
+            tail = ""
+            try:
+                with open(solver_log, "r", encoding="utf-8", errors="replace") as f:
+                    tail = f.read()[-800:]
+            except Exception:
+                pass
+            raise RuntimeError("识别服务进程已退出，日志：%s" % tail)
+        if _solver_online():
+            sl.close()
             return
-        except Exception:
-            continue
-    raise RuntimeError("识别服务未能启动")
+    raise RuntimeError("识别服务 60 秒内未启动")
 
 
 def call_solver(bg_b64, pv_b64):
